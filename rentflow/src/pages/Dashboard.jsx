@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { propAPI, leaseAPI, paymentAPI } from '../api/client'
-import { Spinner, StatusBadge } from '../components/UI'
+import { Alert, DocLink, Spinner, StatusBadge } from '../components/UI'
 
 function fmt(n) { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n) }
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—' }
@@ -14,22 +14,24 @@ export default function Dashboard() {
   const [leases, setLeases] = useState([])
   const [payments, setPayments] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     Promise.all([
-      propAPI.list().catch(() => ({ data: [] })),
-      leaseAPI.list().catch(() => ({ data: [] })),
-      paymentAPI.list().catch(() => ({ data: [] })),
+      propAPI.list(),
+      leaseAPI.list(),
+      paymentAPI.list(),
     ]).then(([p, l, pay]) => {
       setProps(p.data || [])
       setLeases(l.data || [])
       setPayments(pay.data || [])
-    }).finally(() => setLoading(false))
+    }).catch(e => setError(e.message)).finally(() => setLoading(false))
   }, [])
 
   if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={32} /></div>
 
   const totalRent = props.reduce((a, p) => a + (p.rent || 0), 0)
+  const activeLeases = leases.filter(l => new Date(l.endDate) > new Date()).length
   const totalPaid = payments.filter(p => p.status === 'paid').reduce((a, p) => a + (p.amount || 0), 0)
 
   const greeting = () => {
@@ -41,16 +43,18 @@ export default function Dashboard() {
 
   return (
     <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="page-header page-header-row">
         <div>
           <h1 className="page-title">{greeting()}, {user?.name?.split(' ')[0]} 👋</h1>
-          <p className="page-subtitle">Here's what's happening with your portfolio today.</p>
+          <p className="page-subtitle">{user?.role === 'owner' ? "Here's what's happening with your properties." : "Here's your rent and lease summary."}</p>
         </div>
       </div>
 
+      <Alert>{error}</Alert>
+
       {/* Stats */}
-      {(user?.role === 'owner' || user?.role === 'manager') ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 32 }}>
+      {user?.role === 'owner' ? (
+        <div className="stats stats-4">
           <div className="stat-card" style={{ borderLeft: '3px solid var(--accent)' }}>
             <div className="stat-label">Properties</div>
             <div className="stat-value">{props.length}</div>
@@ -58,7 +62,7 @@ export default function Dashboard() {
           </div>
           <div className="stat-card" style={{ borderLeft: '3px solid var(--accent3)' }}>
             <div className="stat-label">Active Leases</div>
-            <div className="stat-value">{leases.length}</div>
+            <div className="stat-value">{activeLeases}</div>
             <div className="stat-sub">Across all properties</div>
           </div>
           <div className="stat-card" style={{ borderLeft: '3px solid var(--success)' }}>
@@ -73,7 +77,7 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 32 }}>
+        <div className="stats stats-3">
           <div className="stat-card" style={{ borderLeft: '3px solid var(--accent)' }}>
             <div className="stat-label">My Leases</div>
             <div className="stat-value">{leases.length}</div>
@@ -92,7 +96,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+      <div className="split">
         {/* Recent Properties */}
         {user?.role !== 'tenant' && (
           <div className="card">
@@ -110,7 +114,7 @@ export default function Dashboard() {
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent2)' }}>{fmt(p.rent)}/mo</div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>{p.leases?.length || 0} leases</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>{p.leases?.length || 0} lease{p.leases?.length === 1 ? '' : 's'}</div>
                 </div>
               </div>
             ))}
@@ -140,7 +144,7 @@ export default function Dashboard() {
         </div>
 
         {/* Recent Leases */}
-        <div className="card" style={{ gridColumn: user?.role === 'tenant' ? 'span 1' : '1 / -1' }}>
+        <div className={user?.role === 'tenant' ? 'card' : 'card split-wide'}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <h3 className="section-title" style={{ margin: 0 }}>Recent Leases</h3>
             <button className="btn btn-ghost btn-sm" onClick={() => navigate('/leases')}>View all →</button>
@@ -164,7 +168,7 @@ export default function Dashboard() {
                       <td>{l.tenant?.name || '—'}</td>
                       <td>{fmtDate(l.startDate)}</td>
                       <td>{fmtDate(l.endDate)}</td>
-                      <td>{l.document ? <a href={`http://localhost:5000/uploads/${l.document}`} target="_blank" onClick={e => e.stopPropagation()} style={{ color: 'var(--accent3)', fontSize: 12 }}>📄 View</a> : <span style={{ color: 'var(--text3)', fontSize: 12 }}>No file</span>}</td>
+                      <td><DocLink lease={l} onError={setError} /></td>
                     </tr>
                   ))}
                 </tbody>

@@ -9,20 +9,15 @@ const navItems = {
     { to: '/leases', icon: '📋', label: 'Leases' },
     { to: '/payments', icon: '💳', label: 'Payments' },
   ],
-  manager: [
-    { to: '/dashboard', icon: '⊡', label: 'Dashboard' },
-    { to: '/properties', icon: '🏠', label: 'Properties' },
-    { to: '/leases', icon: '📋', label: 'Leases' },
-    { to: '/payments', icon: '💳', label: 'Payments' },
-  ],
   tenant: [
     { to: '/dashboard', icon: '⊡', label: 'Dashboard' },
+    { to: '/properties', icon: '🏠', label: 'My Rentals' },
     { to: '/leases', icon: '📋', label: 'My Leases' },
     { to: '/payments', icon: '💳', label: 'Payments' },
   ],
 }
 
-export default function Sidebar() {
+export default function Sidebar({ open }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const items = navItems[user?.role] || []
@@ -30,12 +25,7 @@ export default function Sidebar() {
   const handleLogout = () => { logout(); navigate('/login') }
 
   return (
-    <aside style={{
-      width: 240, minHeight: '100vh', background: 'var(--bg2)',
-      borderRight: '1px solid var(--border)', display: 'flex',
-      flexDirection: 'column', padding: '0', position: 'fixed',
-      left: 0, top: 0, zIndex: 100
-    }}>
+    <aside id="sidebar" className={`sidebar${open ? ' open' : ''}`}>
       {/* Logo */}
       <div style={{ padding: '24px 20px', borderBottom: '1px solid var(--border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -63,7 +53,7 @@ export default function Sidebar() {
             textDecoration: 'none', transition: 'var(--transition)',
             borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
           })}>
-            <span style={{ fontSize: 16 }}>{item.icon}</span>
+            <span style={{ fontSize: 16 }} aria-hidden="true">{item.icon}</span>
             {item.label}
           </NavLink>
         ))}
@@ -73,7 +63,7 @@ export default function Sidebar() {
       <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)' }}>
         <div style={{ marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>{user?.name}</div>
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>{user?.email}</div>
+          <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 6, overflowWrap: 'anywhere' }}>{user?.email}</div>
           <RoleBadge role={user?.role} />
         </div>
         <button className="btn btn-ghost btn-sm" onClick={handleLogout} style={{ width: '100%', justifyContent: 'center', color: 'var(--danger)' }}>

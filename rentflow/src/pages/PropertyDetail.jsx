@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { propAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { Spinner, Alert, InfoRow } from '../components/UI'
+import { Spinner, Alert, DocLink, InfoRow } from '../components/UI'
 import { PropertyMap } from '../components/Maps'
 
 function fmt(n) { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n) }
@@ -21,24 +21,23 @@ export default function PropertyDetail() {
   }, [id])
 
   if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={32} /></div>
-  if (error) return <Alert>{error}</Alert>
-  if (!property) return null
+  if (!property) return <Alert>{error}</Alert>
 
   return (
     <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="page-header page-header-row">
         <div>
           <button className="btn btn-ghost btn-sm" onClick={() => navigate('/properties')} style={{ marginBottom: 8 }}>← Back</button>
           <h1 className="page-title">{property.title}</h1>
           <p className="page-subtitle">📍 {property.location}</p>
         </div>
-        <div style={{ textAlign: 'right' }}>
+        <div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 800, color: 'var(--accent2)' }}>{fmt(property.rent)}</div>
           <div style={{ fontSize: 13, color: 'var(--text3)' }}>per month</div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
+      <div className="split">
         {/* Property Info */}
         <div className="card">
           <h3 className="section-title">Property Details</h3>
@@ -56,6 +55,8 @@ export default function PropertyDetail() {
           <PropertyMap location={property.location} />
         </div>
       </div>
+
+      <Alert>{error}</Alert>
 
       {/* Leases */}
       <div className="card">
@@ -89,9 +90,7 @@ export default function PropertyDetail() {
                     <td>{fmtDate(l.startDate)}</td>
                     <td>{fmtDate(l.endDate)}</td>
                     <td>
-                      {l.document
-                        ? <a href={`http://localhost:5000/uploads/${l.document}`} target="_blank" onClick={e => e.stopPropagation()} style={{ color: 'var(--accent3)', fontSize: 12 }}>📄 View PDF</a>
-                        : <span style={{ color: 'var(--text3)', fontSize: 12 }}>None</span>}
+                      <DocLink lease={l} onError={setError} />
                     </td>
                     <td style={{ color: 'var(--accent2)', fontSize: 13 }}>Details →</td>
                   </tr>

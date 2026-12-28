@@ -15,7 +15,8 @@ export default function AuthPage() {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e) => {
+    e.preventDefault()
     setError(''); setLoading(true)
     try {
       if (tab === 'login') {
@@ -53,7 +54,7 @@ export default function AuthPage() {
           {/* Tabs */}
           <div style={{ display: 'flex', gap: 4, background: 'var(--bg2)', borderRadius: 10, padding: 4, marginBottom: 24 }}>
             {['login', 'register'].map(t => (
-              <button key={t} onClick={() => { setTab(t); setError('') }} style={{
+              <button key={t} type="button" aria-pressed={tab === t} onClick={() => { setTab(t); setError('') }} style={{
                 flex: 1, padding: '8px 16px', borderRadius: 8, border: 'none',
                 background: tab === t ? 'var(--surface2)' : 'transparent',
                 color: tab === t ? 'var(--text)' : 'var(--text3)',
@@ -65,41 +66,40 @@ export default function AuthPage() {
             ))}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {tab === 'register' && (
               <div className="form-group">
-                <label className="form-label">Full Name</label>
-                <input className="form-input" value={form.name} onChange={e => set('name', e.target.value)} placeholder="John Doe" />
+                <label className="form-label" htmlFor="f-full-name">Full Name</label>
+                <input id="f-full-name" className="form-input" value={form.name} onChange={e => set('name', e.target.value)} placeholder="Your name" autoComplete="name" required />
               </div>
             )}
             <div className="form-group">
-              <label className="form-label">Email Address</label>
-              <input className="form-input" type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="you@example.com" />
+              <label className="form-label" htmlFor="f-email-address">Email Address</label>
+              <input id="f-email-address" className="form-input" type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="you@example.com" autoComplete="email" required />
             </div>
             <div className="form-group">
-              <label className="form-label">Password</label>
-              <input className="form-input" type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="Min. 6 characters" onKeyDown={e => e.key === 'Enter' && handleSubmit()} />
+              <label className="form-label" htmlFor="f-password">Password</label>
+              <input id="f-password" className="form-input" type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="Min. 6 characters" autoComplete={tab === 'login' ? 'current-password' : 'new-password'} minLength={tab === 'login' ? undefined : 6} required />
             </div>
             {tab === 'register' && (
               <div className="form-group">
-                <label className="form-label">Role</label>
-                <select className="form-input" value={form.role} onChange={e => set('role', e.target.value)}>
+                <label className="form-label" htmlFor="f-role">Role</label>
+                <select id="f-role" className="form-input" value={form.role} onChange={e => set('role', e.target.value)}>
                   <option value="tenant">Tenant</option>
                   <option value="owner">Owner</option>
-                  <option value="manager">Manager</option>
                 </select>
               </div>
             )}
             <Alert type="error">{error}</Alert>
-            <button className="btn btn-primary" onClick={handleSubmit} disabled={loading} style={{ width: '100%', justifyContent: 'center', padding: '12px 20px', fontSize: 15 }}>
+            <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', justifyContent: 'center', padding: '12px 20px', fontSize: 15 }}>
               {loading ? <Spinner size={18} /> : (tab === 'login' ? 'Sign In' : 'Create Account')}
             </button>
-          </div>
+          </form>
         </div>
 
         <p style={{ textAlign: 'center', marginTop: 20, fontSize: 13, color: 'var(--text3)' }}>
           {tab === 'login' ? "Don't have an account? " : "Already have an account? "}
-          <button onClick={() => setTab(tab === 'login' ? 'register' : 'login')} style={{ background: 'none', border: 'none', color: 'var(--accent2)', cursor: 'pointer', fontSize: 13 }}>
+          <button onClick={() => { setTab(tab === 'login' ? 'register' : 'login'); setError('') }} style={{ background: 'none', border: 'none', color: 'var(--accent2)', cursor: 'pointer', fontSize: 13 }}>
             {tab === 'login' ? 'Register' : 'Sign In'}
           </button>
         </p>

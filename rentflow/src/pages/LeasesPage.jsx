@@ -1,16 +1,21 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { leaseAPI } from '../api/client'
+import { leaseAPI, propAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import { Modal, Alert, Spinner, EmptyState, FileInput } from '../components/UI'
+import { Modal, Alert, DocLink, Spinner, EmptyState, FileInput } from '../components/UI'
 
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—' }
 
 function CreateLeaseModal({ prefillPropertyId, onClose, onCreated }) {
-  const [form, setForm] = useState({ tenantId: '', propertyId: prefillPropertyId || '', startDate: '', endDate: '' })
+  const [form, setForm] = useState({ tenantEmail: '', propertyId: prefillPropertyId || '', startDate: '', endDate: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [properties, setProperties] = useState([])
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+
+  useEffect(() => {
+    propAPI.list().then(r => setProperties(r.data || [])).catch(e => setError(e.message))
+  }, [])
 
   const submit = async () => {
     setError(''); setLoading(true)
@@ -29,14 +34,17 @@ function CreateLeaseModal({ prefillPropertyId, onClose, onCreated }) {
           {loading ? <Spinner size={14} /> : 'Create Lease'}
         </button>
       </>}>
-      <div className="form-group"><label className="form-label">Tenant ID *</label>
-        <input className="form-input" value={form.tenantId} onChange={e => set('tenantId', e.target.value)} placeholder="MongoDB ObjectId" /></div>
-      <div className="form-group"><label className="form-label">Property ID *</label>
-        <input className="form-input" value={form.propertyId} onChange={e => set('propertyId', e.target.value)} placeholder="MongoDB ObjectId" /></div>
-      <div className="form-group"><label className="form-label">Start Date</label>
-        <input className="form-input" type="date" value={form.startDate} onChange={e => set('startDate', e.target.value)} /></div>
-      <div className="form-group"><label className="form-label">End Date</label>
-        <input className="form-input" type="date" value={form.endDate} onChange={e => set('endDate', e.target.value)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-tenant-email">Tenant email *</label>
+        <input id="f-tenant-email" className="form-input" type="email" value={form.tenantEmail} onChange={e => set('tenantEmail', e.target.value)} placeholder="The email they registered with" /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-property">Property *</label>
+        <select id="f-property" className="form-input" value={form.propertyId} onChange={e => set('propertyId', e.target.value)}>
+          <option value="">Select property…</option>
+          {properties.map(p => <option key={p._id} value={p._id}>{p.title}</option>)}
+        </select></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-start-date">Start Date *</label>
+        <input id="f-start-date" className="form-input" type="date" value={form.startDate} onChange={e => set('startDate', e.target.value)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-end-date">End Date *</label>
+        <input id="f-end-date" className="form-input" type="date" value={form.endDate} onChange={e => set('endDate', e.target.value)} /></div>
       <Alert>{error}</Alert>
     </Modal>
   )
@@ -90,7 +98,7 @@ export default function LeasesPage() {
 
   return (
     <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="page-header page-header-row">
         <div>
           <h1 className="page-title">Leases</h1>
           <p className="page-subtitle">{leases.length} lease agreement{leases.length !== 1 ? 's' : ''}</p>
@@ -105,7 +113,7 @@ export default function LeasesPage() {
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={32} /></div>
       ) : leases.length === 0 ? (
-        <EmptyState icon="📋" title="No leases found" subtitle="Create a lease agreement to get started." action={
+        <EmptyState icon="📋" title="No leases found" subtitle={user?.role === 'owner' ? 'Create a lease agreement to get started.' : 'Your leases appear here once an owner adds you.'} action={
           user?.role === 'owner' && <button className="btn btn-primary" onClick={() => setShowCreate(true)}>New Lease</button>
         } />
       ) : (
@@ -118,7 +126,7 @@ export default function LeasesPage() {
                 <th>Start</th>
                 <th>End</th>
                 <th>Document</th>
-                <th>Actions</th>
+                {user?.role === 'owner' && <th>Actions</th>}
               </tr></thead>
               <tbody>
                 {leases.map(l => (
@@ -131,17 +139,15 @@ export default function LeasesPage() {
                     <td>{fmtDate(l.startDate)}</td>
                     <td>{fmtDate(l.endDate)}</td>
                     <td>
-                      {l.document
-                        ? <a href={`http://localhost:5000/uploads/${l.document}`} target="_blank" onClick={e => e.stopPropagation()} style={{ color: 'var(--accent3)', fontSize: 12 }}>📄 PDF</a>
-                        : <span style={{ color: 'var(--text3)', fontSize: 12 }}>None</span>}
+                      <DocLink lease={l} onError={setError} />
                     </td>
-                    <td onClick={e => e.stopPropagation()}>
-                      {user?.role === 'owner' && (
+                    {user?.role === 'owner' && (
+                      <td onClick={e => e.stopPropagation()}>
                         <button className="btn btn-ghost btn-sm" onClick={() => setUploadLease(l)} style={{ fontSize: 12 }}>
                           {l.document ? '↑ Re-upload' : '↑ Upload'}
                         </button>
-                      )}
-                    </td>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

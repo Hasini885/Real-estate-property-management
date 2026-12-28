@@ -1,13 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { leaseAPI } from '../api/client'
 
 // Modal
 export function Modal({ title, onClose, children, footer }) {
+  useEffect(() => {
+    const onKey = e => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-header">
           <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '20px' }}>{title}</h3>
-          <button className="btn btn-ghost btn-sm" onClick={onClose} style={{ fontSize: '20px', padding: '4px 8px' }}>×</button>
+          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close" style={{ fontSize: '20px', padding: '4px 8px' }}>×</button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-footer">{footer}</div>}
@@ -19,7 +26,7 @@ export function Modal({ title, onClose, children, footer }) {
 // Alert
 export function Alert({ type = 'error', children }) {
   if (!children) return null
-  return <div className={`alert alert-${type}`}><span>{type === 'error' ? '⚠' : '✓'}</span><span>{children}</span></div>
+  return <div className={`alert alert-${type}`} role="alert"><span>{type === 'error' ? '⚠' : '✓'}</span><span>{children}</span></div>
 }
 
 // Spinner
@@ -100,9 +107,20 @@ export function SectionHeader({ title, action }) {
 // Info row
 export function InfoRow({ label, value, mono }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
-      <span style={{ fontSize: 13, color: 'var(--text3)', minWidth: 140 }}>{label}</span>
-      <span style={{ fontSize: 14, color: 'var(--text)', textAlign: 'right', fontFamily: mono ? 'monospace' : 'inherit' }}>{value || '—'}</span>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+      <span style={{ fontSize: 13, color: 'var(--text3)', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 14, color: 'var(--text)', textAlign: 'right', overflowWrap: 'anywhere', minWidth: 0, fontFamily: mono ? 'monospace' : 'inherit' }}>{value || '—'}</span>
     </div>
+  )
+}
+
+// Opens a lease PDF, or says there isn't one
+export function DocLink({ lease, onError }) {
+  if (!lease.document) return <span style={{ color: 'var(--text3)', fontSize: 12 }}>None</span>
+  return (
+    <button className="link-button" onClick={e => {
+      e.stopPropagation()
+      leaseAPI.openDoc(lease._id).catch(err => onError(err.message))
+    }}>📄 View PDF</button>
   )
 }

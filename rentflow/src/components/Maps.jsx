@@ -47,8 +47,8 @@ export function PropertyMap({ location }) {
   if (status === 'no-key') return (
     <div className="map-container" style={{ flexDirection: 'column', gap: 8 }}>
       <span style={{ fontSize: 32 }}>🗺️</span>
-      <span style={{ fontSize: 13 }}>Set VITE_GOOGLE_MAPS_API_KEY to show map</span>
-      <span style={{ fontSize: 12, color: 'var(--text3)' }}>{location}</span>
+      <span style={{ fontSize: 13 }}>{location}</span>
+      <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>Open in Google Maps ↗</a>
     </div>
   )
 
@@ -62,7 +62,7 @@ export function PropertyMap({ location }) {
 }
 
 // Autocomplete input for property creation
-export function PlacesAutocomplete({ value, onChange }) {
+export function PlacesAutocomplete({ id, value, onChange }) {
   const inputRef = useRef(null)
   const [ready, setReady] = useState(false)
 
@@ -84,16 +84,12 @@ export function PlacesAutocomplete({ value, onChange }) {
     <div style={{ position: 'relative' }}>
       <input
         ref={inputRef}
+        id={id}
         className="form-input"
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={ready ? 'Start typing an address…' : 'Enter location'}
       />
-      {!MAP_KEY && (
-        <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--text3)' }}>
-          Maps key not set
-        </span>
-      )}
     </div>
   )
 }

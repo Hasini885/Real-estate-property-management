@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { propAPI, leaseAPI } from '../api/client'
+import { propAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { Modal, Alert, Spinner, EmptyState, Confirm } from '../components/UI'
 import { PlacesAutocomplete } from '../components/Maps'
 
 function fmt(n) { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n) }
-function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-IN') : '—' }
 
 function CreatePropertyModal({ onClose, onCreated }) {
   const [form, setForm] = useState({ title: '', location: '', rent: '' })
@@ -31,19 +30,19 @@ function CreatePropertyModal({ onClose, onCreated }) {
           {loading ? <Spinner size={14} /> : 'Create Property'}
         </button>
       </>}>
-      <div className="form-group"><label className="form-label">Title *</label>
-        <input className="form-input" value={form.title} onChange={e => set('title', e.target.value)} placeholder="2BHK Apartment, Koramangala" /></div>
-      <div className="form-group"><label className="form-label">Location *</label>
-        <PlacesAutocomplete value={form.location} onChange={v => set('location', v)} /></div>
-      <div className="form-group"><label className="form-label">Monthly Rent (₹) *</label>
-        <input className="form-input" type="number" value={form.rent} onChange={e => set('rent', e.target.value)} placeholder="25000" /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-title">Title *</label>
+        <input id="f-title" className="form-input" value={form.title} onChange={e => set('title', e.target.value)} placeholder="2BHK Apartment, Koramangala" /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-location">Location *</label>
+        <PlacesAutocomplete id="f-location" value={form.location} onChange={v => set('location', v)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-monthly-rent">Monthly Rent (₹) *</label>
+        <input id="f-monthly-rent" className="form-input" type="number" value={form.rent} onChange={e => set('rent', e.target.value)} placeholder="25000" /></div>
       <Alert>{error}</Alert>
     </Modal>
   )
 }
 
 function AssignTenantModal({ property, onClose, onDone }) {
-  const [form, setForm] = useState({ tenantId: '', leaseStart: '', leaseEnd: '' })
+  const [form, setForm] = useState({ tenantEmail: '', leaseStart: '', leaseEnd: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
@@ -52,7 +51,7 @@ function AssignTenantModal({ property, onClose, onDone }) {
     setError(''); setLoading(true)
     try {
       await propAPI.assignTenant(property._id, {
-        tenantId: form.tenantId,
+        tenantEmail: form.tenantEmail,
         leaseStart: form.leaseStart,
         leaseEnd: form.leaseEnd,
       })
@@ -70,12 +69,12 @@ function AssignTenantModal({ property, onClose, onDone }) {
         </button>
       </>}>
       <p style={{ fontSize: 13, color: 'var(--text3)' }}>Assigning to: <strong style={{ color: 'var(--text)' }}>{property.title}</strong></p>
-      <div className="form-group"><label className="form-label">Tenant ID *</label>
-        <input className="form-input" value={form.tenantId} onChange={e => set('tenantId', e.target.value)} placeholder="MongoDB ObjectId of tenant" /></div>
-      <div className="form-group"><label className="form-label">Lease Start</label>
-        <input className="form-input" type="date" value={form.leaseStart} onChange={e => set('leaseStart', e.target.value)} /></div>
-      <div className="form-group"><label className="form-label">Lease End</label>
-        <input className="form-input" type="date" value={form.leaseEnd} onChange={e => set('leaseEnd', e.target.value)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-tenant-email">Tenant email *</label>
+        <input id="f-tenant-email" className="form-input" type="email" value={form.tenantEmail} onChange={e => set('tenantEmail', e.target.value)} placeholder="The email they registered with" /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-lease-start">Lease Start *</label>
+        <input id="f-lease-start" className="form-input" type="date" value={form.leaseStart} onChange={e => set('leaseStart', e.target.value)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-lease-end">Lease End *</label>
+        <input id="f-lease-end" className="form-input" type="date" value={form.leaseEnd} onChange={e => set('leaseEnd', e.target.value)} /></div>
       <Alert>{error}</Alert>
     </Modal>
   )
@@ -104,12 +103,12 @@ function EditPropertyModal({ property, onClose, onUpdated }) {
           {loading ? <Spinner size={14} /> : 'Save Changes'}
         </button>
       </>}>
-      <div className="form-group"><label className="form-label">Title</label>
-        <input className="form-input" value={form.title} onChange={e => set('title', e.target.value)} /></div>
-      <div className="form-group"><label className="form-label">Location</label>
-        <PlacesAutocomplete value={form.location} onChange={v => set('location', v)} /></div>
-      <div className="form-group"><label className="form-label">Monthly Rent (₹)</label>
-        <input className="form-input" type="number" value={form.rent} onChange={e => set('rent', e.target.value)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-title">Title</label>
+        <input id="f-title" className="form-input" value={form.title} onChange={e => set('title', e.target.value)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-location">Location</label>
+        <PlacesAutocomplete id="f-location" value={form.location} onChange={v => set('location', v)} /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-monthly-rent">Monthly Rent (₹)</label>
+        <input id="f-monthly-rent" className="form-input" type="number" value={form.rent} onChange={e => set('rent', e.target.value)} /></div>
       <Alert>{error}</Alert>
     </Modal>
   )
@@ -145,9 +144,9 @@ export default function PropertiesPage() {
 
   return (
     <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="page-header page-header-row">
         <div>
-          <h1 className="page-title">Properties</h1>
+          <h1 className="page-title">{user?.role === 'owner' ? 'Properties' : 'My Rentals'}</h1>
           <p className="page-subtitle">{properties.length} propert{properties.length !== 1 ? 'ies' : 'y'} found</p>
         </div>
         {user?.role === 'owner' && (
@@ -160,11 +159,11 @@ export default function PropertiesPage() {
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={32} /></div>
       ) : properties.length === 0 ? (
-        <EmptyState icon="🏠" title="No properties yet" subtitle="Create your first property to get started." action={
+        <EmptyState icon="🏠" title="No properties yet" subtitle={user?.role === 'owner' ? 'Create your first property to get started.' : 'Homes you rent appear here once an owner adds you to a lease.'} action={
           user?.role === 'owner' && <button className="btn btn-primary" onClick={() => setShowCreate(true)}>Add Property</button>
         } />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 20 }}>
           {properties.map(p => (
             <div key={p._id} className="card" style={{ cursor: 'pointer', position: 'relative' }} onClick={() => navigate(`/properties/${p._id}`)}>
               {/* Header */}
@@ -172,9 +171,9 @@ export default function PropertiesPage() {
                 <div style={{ background: 'var(--bg3)', borderRadius: 10, padding: '10px 12px', fontSize: 24 }}>🏠</div>
                 <div style={{ display: 'flex', gap: 6 }} onClick={e => e.stopPropagation()}>
                   {user?.role === 'owner' && <>
-                    <button className="btn btn-ghost btn-sm" onClick={() => setAssignProp(p)} title="Assign Tenant">👤</button>
-                    <button className="btn btn-ghost btn-sm" onClick={() => setEditProp(p)} title="Edit">✏️</button>
-                    <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDel(p._id)} title="Delete" style={{ color: 'var(--danger)' }}>🗑</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setAssignProp(p)} title="Assign tenant" aria-label="Assign tenant">👤</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setEditProp(p)} title="Edit" aria-label="Edit property">✏️</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDel(p._id)} title="Delete" aria-label="Delete property" style={{ color: 'var(--danger)' }}>🗑</button>
                   </>}
                 </div>
               </div>

@@ -20,22 +20,21 @@ function loadRazorpay() {
 }
 
 function PaymentModal({ onClose, onSuccess, user, properties }) {
-  const [form, setForm] = useState({ propertyId: '', amount: '', mode: 'razorpay', status: 'paid' })
+  const [form, setForm] = useState({ propertyId: '', amount: '', mode: RAZORPAY_KEY ? 'razorpay' : 'manual' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
   const handleRazorpay = async () => {
+    if (!RAZORPAY_KEY) { setError('Online payments are not set up.'); return }
     if (!form.propertyId || !form.amount) { setError('Fill in property and amount.'); return }
     setError(''); setLoading(true)
     try {
       const ok = await loadRazorpay()
       if (!ok) throw new Error('Razorpay SDK failed to load')
 
-      const orderRes = await paymentAPI.createOrder(Number(form.amount))
+      const orderRes = await paymentAPI.createOrder({ propertyId: form.propertyId, amount: Number(form.amount) })
       const order = orderRes.data
-
-      if (!RAZORPAY_KEY) throw new Error('VITE_RAZORPAY_KEY_ID not configured. Set it in .env.local')
 
       await new Promise((resolve, reject) => {
         const rzp = new window.Razorpay({
@@ -53,9 +52,6 @@ function PaymentModal({ onClose, onSuccess, user, properties }) {
                 order_id: response.razorpay_order_id,
                 payment_id: response.razorpay_payment_id,
                 signature: response.razorpay_signature,
-                propertyId: form.propertyId,
-                amount: Number(form.amount),
-                status: 'paid',
               })
               resolve(verRes.data)
             } catch (e) { reject(e) }
@@ -75,7 +71,7 @@ function PaymentModal({ onClose, onSuccess, user, properties }) {
     if (!form.propertyId || !form.amount) { setError('Fill in property and amount.'); return }
     setError(''); setLoading(true)
     try {
-      const res = await paymentAPI.add({ propertyId: form.propertyId, amount: Number(form.amount), status: form.status })
+      const res = await paymentAPI.add({ propertyId: form.propertyId, amount: Number(form.amount) })
       onSuccess(res.data)
     } catch (e) { setError(e.message) }
     finally { setLoading(false) }
@@ -100,32 +96,24 @@ function PaymentModal({ onClose, onSuccess, user, properties }) {
             fontFamily: 'var(--font-body)', fontSize: 13, cursor: 'pointer',
             textTransform: 'capitalize', transition: 'var(--transition)'
           }}>
-            {m === 'razorpay' ? '💳 Razorpay' : '📝 Manual'}
+            {m === 'razorpay' ? '💳 Pay online' : '📝 Cash or bank'}
           </button>
         ))}
       </div>
 
-      <div className="form-group"><label className="form-label">Property</label>
-        <select className="form-input" value={form.propertyId} onChange={e => set('propertyId', e.target.value)}>
+      <div className="form-group"><label className="form-label" htmlFor="f-property">Property</label>
+        <select id="f-property" className="form-input" value={form.propertyId} onChange={e => set('propertyId', e.target.value)}>
           <option value="">Select property…</option>
           {properties.map(p => <option key={p._id} value={p._id}>{p.title}</option>)}
         </select>
       </div>
-      <div className="form-group"><label className="form-label">Amount (₹)</label>
-        <input className="form-input" type="number" value={form.amount} onChange={e => set('amount', e.target.value)} placeholder="25000" /></div>
+      <div className="form-group"><label className="form-label" htmlFor="f-amount">Amount (₹)</label>
+        <input id="f-amount" className="form-input" type="number" value={form.amount} onChange={e => set('amount', e.target.value)} placeholder="25000" /></div>
       {form.mode === 'manual' && (
-        <div className="form-group"><label className="form-label">Status</label>
-          <select className="form-input" value={form.status} onChange={e => set('status', e.target.value)}>
-            <option value="paid">Paid</option>
-            <option value="pending">Pending</option>
-            <option value="failed">Failed</option>
-          </select>
-        </div>
+        <p style={{ fontSize: 13, color: 'var(--text2)' }}>Saved as pending until the owner confirms they received it.</p>
       )}
       {form.mode === 'razorpay' && !RAZORPAY_KEY && (
-        <div style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: 8, padding: '10px 14px', fontSize: 13, color: 'var(--warning)' }}>
-          ⚠ Set <code>VITE_RAZORPAY_KEY_ID</code> in <code>.env.local</code> to enable Razorpay Checkout
-        </div>
+        <p style={{ fontSize: 13, color: 'var(--warning)' }}>Online payments are not set up. Use Cash or bank instead.</p>
       )}
       <Alert>{error}</Alert>
     </Modal>
@@ -142,31 +130,39 @@ export default function PaymentsPage() {
 
   useEffect(() => {
     Promise.all([
-      paymentAPI.list().catch(() => ({ data: [] })),
-      propAPI.list().catch(() => ({ data: [] })),
+      paymentAPI.list(),
+      propAPI.list(),
     ]).then(([p, pr]) => {
       setPayments(p.data || [])
       setProperties(pr.data || [])
     }).catch(e => setError(e.message)).finally(() => setLoading(false))
   }, [])
 
+  const confirmPayment = async (id) => {
+    setError('')
+    try {
+      const res = await paymentAPI.confirm(id)
+      setPayments(prev => prev.map(p => p._id === id ? res.data : p))
+    } catch (e) { setError(e.message) }
+  }
+
   const totalPaid = payments.filter(p => p.status === 'paid').reduce((a, p) => a + (p.amount || 0), 0)
   const totalPending = payments.filter(p => p.status === 'pending').reduce((a, p) => a + (p.amount || 0), 0)
 
   return (
     <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="page-header page-header-row">
         <div>
           <h1 className="page-title">Payments</h1>
           <p className="page-subtitle">{payments.length} transaction{payments.length !== 1 ? 's' : ''}</p>
         </div>
-        {(user?.role === 'tenant' || user?.role === 'owner') && (
+        {user?.role === 'tenant' && (
           <button className="btn btn-primary" onClick={() => setShowAdd(true)}>+ Add Payment</button>
         )}
       </div>
 
       {/* Summary */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 28 }}>
+      <div className="stats stats-3">
         <div className="stat-card" style={{ borderLeft: '3px solid var(--success)' }}>
           <div className="stat-label">Total Paid</div>
           <div className="stat-value" style={{ fontSize: 24 }}>{fmt(totalPaid)}</div>
@@ -186,7 +182,7 @@ export default function PaymentsPage() {
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={32} /></div>
       ) : payments.length === 0 ? (
-        <EmptyState icon="💳" title="No payments yet" subtitle="Add a payment to get started." action={
+        <EmptyState icon="💳" title="No payments yet" subtitle={user?.role === 'tenant' ? 'Add a payment to get started.' : 'Payments from your tenants appear here.'} action={
           user?.role === 'tenant' && <button className="btn btn-primary" onClick={() => setShowAdd(true)}>Add Payment</button>
         } />
       ) : (
@@ -207,9 +203,14 @@ export default function PaymentsPage() {
                     <td style={{ color: 'var(--text)', fontWeight: 500 }}>{p.property?.title || '—'}</td>
                     <td>{p.tenant?.name || '—'}</td>
                     <td style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--accent2)' }}>{fmt(p.amount)}</td>
-                    <td><StatusBadge status={p.status} /></td>
+                    <td>
+                      <StatusBadge status={p.status} />
+                      {user?.role === 'owner' && p.status === 'pending' && (
+                        <button className="btn btn-ghost btn-sm" onClick={() => confirmPayment(p._id)}>Confirm received</button>
+                      )}
+                    </td>
                     <td style={{ fontSize: 12 }}>{fmtDate(p.createdAt || p.date)}</td>
-                    <td style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'monospace' }}>{p.payment_id || p._id?.slice(-8)}</td>
+                    <td style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'monospace' }}>{p.razorpayPaymentId || p._id?.slice(-8)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -223,7 +224,7 @@ export default function PaymentsPage() {
           user={user}
           properties={properties}
           onClose={() => setShowAdd(false)}
-          onSuccess={p => { setPayments(prev => [p, ...prev]); setShowAdd(false) }}
+          onSuccess={p => { setPayments(prev => [p, ...prev.filter(x => x._id !== p._id)]); setShowAdd(false) }}
         />
       )}
     </div>

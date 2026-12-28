@@ -1,190 +1,83 @@
-# Real Estate Property Management Platform
+# RentFlow
 
-A full-stack web application for managing rental properties, leases, payments, and tenant-owner interactions in one place. The platform includes a React frontend and an Express/MongoDB backend with authentication, role-based access control, property management, lease handling, and payment integration.
+A web app for managing rental properties. Owners list homes, create leases and confirm rent. Tenants see their leases, open the signed PDF and pay.
 
-## Overview
+![Owner dashboard on a desktop](docs/dashboard.png)
 
-This project is designed for property owners and tenants to:
-- Register and log in securely
-- Manage rental properties
-- Assign tenants to properties
-- Create and manage leases
-- Upload lease documents
-- Record and verify payments
-- View property and payment-related information through a dashboard
+It adapts to phones, tablets and desktops:
+
+<img src="docs/phone.png" alt="Dashboard, menu and property list on a phone" width="640" />
 
 ## Features
 
-### Authentication
-- User registration and login
-- JWT-based authentication
-- Role-based access for owners and tenants
+| | Owner | Tenant |
+| --- | --- | --- |
+| **Properties** | Add, edit and delete their own | See the homes they rent |
+| **Leases** | Create one with the tenant's email, upload the PDF | See their own, open the PDF |
+| **Payments** | See rent for their properties, confirm cash or bank payments | Pay online with Razorpay, or record a cash or bank payment |
 
-### Property Management
-- Add, update, view, and delete properties
-- Assign tenants to properties
-- Property details and status tracking
+- **Private by default:** owners see only their own properties, and tenants see only their own leases and payments. Lease PDFs need a login too.
+- **Checked payments:** the server verifies Razorpay's signature and takes the amount from Razorpay's order, not from the browser. The same payment can't be saved twice.
 
-### Lease Management
-- Create lease records
-- Upload lease documents
-- View lease details
+## Built with
 
-### Payments
-- Create payment orders
-- Verify payments
-- Track payment records
+- **Frontend:** React, React Router, Axios, Vite, plain CSS
+- **Backend:** Node.js, Express, MongoDB with Mongoose, JWT, Multer, Razorpay
 
-### Dashboard UI
-- Clean React-based user interface
-- Navigation for properties, leases, payments, and account actions
+## Run it locally
 
-## Tech Stack
-
-### Frontend
-- React
-- Vite
-- React Router DOM
-- Axios
-
-### Backend
-- Node.js
-- Express.js
-- MongoDB with Mongoose
-- JWT Authentication
-- Razorpay integration
-- Multer for file uploads
-
-## Project Structure
-
-```text
-backend/
-  config/
-  controllers/
-  middleware/
-  models/
-  routes/
-  utils/
-  server.js
-
-rentflow/
-  src/
-    api/
-    components/
-    context/
-    pages/
-```
-
-## Prerequisites
-
-Before running the project, make sure you have:
-- Node.js installed
-- npm or yarn installed
-- MongoDB running locally or a MongoDB Atlas connection string
-
-## Installation
-
-### 1. Clone the repository
+You need Node.js 22 or newer and MongoDB (local or a MongoDB Atlas connection string).
 
 ```bash
 git clone https://github.com/Hasini885/Real-estate-property-management.git
 cd Real-estate-property-management
-```
 
-### 2. Install backend dependencies
-
-```bash
+# Terminal 1: API on http://localhost:5000
 cd backend
 npm install
-```
-
-### 3. Install frontend dependencies
-
-```bash
-cd ../rentflow
-npm install
-```
-
-## Environment Configuration
-
-Create a `.env` file inside the `backend` folder with the following values:
-
-```env
-PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/real-estate-db
-JWT_SECRET=your_jwt_secret_key
-RAZORPAY_KEY=your_razorpay_key
-RAZORPAY_SECRET=your_razorpay_secret
-```
-
-### Notes
-- Replace `MONGO_URI` with your MongoDB connection string.
-- If you do not want to use Razorpay immediately, you can still run the app, but payment-related features will need valid credentials.
-
-## Running the Application
-
-### Start the backend
-
-```bash
-cd backend
+cp .env.example .env        # then set MONGO_URI and JWT_SECRET
 npm run dev
-```
 
-The backend server will start on:
-- http://localhost:5000
-
-You can verify it by visiting:
-- http://localhost:5000/test
-
-### Start the frontend
-
-In a separate terminal:
-
-```bash
+# Terminal 2: app on http://localhost:5173
 cd rentflow
+npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-The frontend will start on:
-- http://localhost:5173
+Register one owner and one tenant to try both sides. The Razorpay and Google Maps keys are optional.
 
-## API Endpoints
+## Tests
 
-### Authentication
-- `POST /api/auth/register`
-- `POST /api/auth/login`
+With MongoDB running:
 
-### Properties
-- `GET /api/properties`
-- `POST /api/properties`
-- `GET /api/properties/:id`
-- `PUT /api/properties/:id`
-- `DELETE /api/properties/:id`
-- `PUT /api/properties/assign/:id`
+```bash
+cd backend
+npm test
+```
 
-### Leases
-- `GET /api/leases`
-- `GET /api/leases/:id`
-- `POST /api/leases`
-- `POST /api/leases/upload`
+The tests call the real API and check who can see what, lease rules, PDF access and payments. They use a separate database, `rentflow-test`, which is emptied each time. GitHub Actions runs them and builds the frontend on every push.
 
-### Payments
-- `GET /api/payments`
-- `POST /api/payments`
-- `POST /api/payments/create-order`
-- `POST /api/payments/verify`
+## API
 
-## Usage Guide
+All routes except register and login need an `Authorization: Bearer <token>` header.
 
-1. Start MongoDB.
-2. Start the backend server.
-3. Start the frontend development server.
-4. Open the frontend in your browser.
-5. Register a new account and log in.
-6. Use the dashboard to manage properties, leases, and payments.
+| Method | Route | Who |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login` | Anyone |
+| GET | `/api/properties`, `/api/properties/:id` | Owner, tenant |
+| POST | `/api/properties` | Owner |
+| PUT, DELETE | `/api/properties/:id` | Owner |
+| PUT | `/api/properties/assign/:id` | Owner |
+| GET | `/api/leases`, `/api/leases/:id`, `/api/leases/:id/document` | Owner, tenant |
+| POST | `/api/leases`, `/api/leases/upload` | Owner |
+| GET | `/api/payments` | Owner, tenant |
+| POST | `/api/payments`, `/api/payments/create-order`, `/api/payments/verify` | Tenant |
+| PUT | `/api/payments/:id/confirm` | Owner |
 
-## Notes
+## Project structure
 
-- The frontend currently expects the backend at `http://localhost:5000`.
-- If you deploy the backend to another host, update the API base URL in the frontend client configuration.
-- File uploads are stored under the backend upload directory.
+```text
+backend/     Express API: routes, controllers, models, middleware, tests
+rentflow/    React app: pages, components, API client
+```

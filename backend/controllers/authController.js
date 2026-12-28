@@ -34,21 +34,19 @@ exports.register = async (req, res) => {
       { expiresIn: "1d" },
     );
 
-    return res
-      .status(201)
-      .json({
-        success: true,
-        message: "User registered",
-        data: {
-          token,
-          user: {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-          },
+    return res.status(201).json({
+      success: true,
+      message: "User registered",
+      data: {
+        token,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
         },
-      });
+      },
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Server error" });
   }
@@ -79,7 +77,15 @@ exports.login = async (req, res) => {
     return res.json({
       success: true,
       message: "Login success",
-      data: { token },
+      data: {
+        token,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+      },
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Server error" });

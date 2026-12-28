@@ -1,17 +1,15 @@
 const Property = require("../models/Property");
 const Lease = require("../models/Lease");
-const { validationResult } = require("express-validator");
+const {
+  findTenantByEmail,
+  leasesFor,
+  visiblePropertyIds,
+} = require("../utils/access");
 
 // ➕ Add Property (Owner only)
 exports.addProperty = async (req, res) => {
   try {
     const { title, location, rent } = req.body;
-    const errors = validationResult(req);
-    if (!errors.isEmpty())
-      return res
-        .status(400)
-        .json({ success: false, message: errors.array()[0].msg });
-
     const property = await Property.create({
       title,
       location,
@@ -21,10 +19,7 @@ exports.addProperty = async (req, res) => {
 
     const populated = await Property.findById(property._id)
       .populate("owner", "name email")
-      .populate({
-        path: "leases",
-        populate: { path: "tenant", select: "name email" },
-      });
+      .populate(leasesFor(req.user));
 
     return res
       .status(201)
@@ -34,15 +29,14 @@ exports.addProperty = async (req, res) => {
   }
 };
 
-// 📥 Get All Properties
+// 📥 Get the properties this user owns or leases
 exports.getProperties = async (req, res) => {
   try {
-    const properties = await Property.find()
+    const properties = await Property.find({
+      _id: { $in: await visiblePropertyIds(req.user) },
+    })
       .populate("owner", "name email")
-      .populate({
-        path: "leases",
-        populate: { path: "tenant", select: "name email" },
-      });
+      .populate(leasesFor(req.user));
 
     return res.json({
       success: true,
@@ -70,15 +64,14 @@ exports.updateProperty = async (req, res) => {
         .status(403)
         .json({ success: false, message: "Not authorized" });
 
-    Object.assign(property, req.body);
+    // Only these fields: the owner and leases can't be changed from here
+    for (const field of ["title", "location", "rent"])
+      if (req.body[field] !== undefined) property[field] = req.body[field];
     await property.save();
 
     const populated = await Property.findById(property._id)
       .populate("owner", "name email")
-      .populate({
-        path: "leases",
-        populate: { path: "tenant", select: "name email" },
-      });
+      .populate(leasesFor(req.user));
 
     return res.json({
       success: true,
@@ -115,12 +108,7 @@ exports.deleteProperty = async (req, res) => {
 
 exports.assignTenant = async (req, res) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty())
-      return res
-        .status(400)
-        .json({ success: false, message: errors.array()[0].msg });
-    const { tenantId, leaseStart, leaseEnd } = req.body;
+    const { tenantEmail, leaseStart, leaseEnd } = req.body;
 
     const property = await Property.findById(req.params.id);
     if (!property)
@@ -132,9 +120,16 @@ exports.assignTenant = async (req, res) => {
         .status(403)
         .json({ success: false, message: "Not authorized" });
 
+    const tenant = await findTenantByEmail(tenantEmail);
+    if (!tenant)
+      return res.status(404).json({
+        success: false,
+        message: "No tenant is registered with that email",
+      });
+
     // Create a Lease and attach it to the property
     const lease = await Lease.create({
-      tenant: tenantId,
+      tenant: tenant._id,
       property: property._id,
       startDate: leaseStart,
       endDate: leaseEnd,
@@ -144,10 +139,7 @@ exports.assignTenant = async (req, res) => {
 
     const populated = await Property.findById(property._id)
       .populate("owner", "name email")
-      .populate({
-        path: "leases",
-        populate: { path: "tenant", select: "name email" },
-      });
+      .populate(leasesFor(req.user));
 
     return res.json({
       success: true,
@@ -162,12 +154,14 @@ exports.assignTenant = async (req, res) => {
 // Get property by id
 exports.getPropertyById = async (req, res) => {
   try {
-    const property = await Property.findById(req.params.id)
+    const property = await Property.findOne({
+      $and: [
+        { _id: req.params.id },
+        { _id: { $in: await visiblePropertyIds(req.user) } },
+      ],
+    })
       .populate("owner", "name email")
-      .populate({
-        path: "leases",
-        populate: { path: "tenant", select: "name email" },
-      });
+      .populate(leasesFor(req.user));
 
     if (!property)
       return res

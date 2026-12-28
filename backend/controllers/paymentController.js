@@ -1,113 +1,159 @@
-const { validationResult } = require("express-validator");
-const Payment = require("../models/Payment");
-const razorpay = require("../utils/razorpay");
-
 const crypto = require("crypto");
+const Lease = require("../models/Lease");
+const Payment = require("../models/Payment");
+const { recordFilter } = require("../utils/access");
+const razorpayClient = require("../utils/razorpay");
 
-// ➕ Add Payment (Tenant only)
+const withDetails = (query) =>
+  query.populate("tenant", "name email").populate("property", "title location");
+
+const hasLease = (tenant, property) => Lease.exists({ tenant, property });
+
+const noLease = (res) =>
+  res.status(403).json({
+    success: false,
+    message: "You don't have a lease on this property",
+  });
+
+const notConfigured = (res) =>
+  res
+    .status(503)
+    .json({ success: false, message: "Online payments are not set up" });
+
+// ➕ Record a cash or bank payment (Tenant only)
+// Always pending: the owner confirms it once the money arrives.
 exports.addPayment = async (req, res) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty())
-      return res
-        .status(400)
-        .json({ success: false, message: errors.array()[0].msg });
-    const { propertyId, amount, status } = req.body;
+    const { propertyId, amount } = req.body;
+    if (!(await hasLease(req.user.id, propertyId))) return noLease(res);
 
     const payment = await Payment.create({
       tenant: req.user.id,
       property: propertyId,
       amount,
-      status,
+      status: "pending",
     });
 
-    const populated = await Payment.findById(payment._id)
-      .populate("tenant", "name email")
-      .populate("property", "title location");
-
-    return res
-      .status(201)
-      .json({ success: true, message: "Payment added", data: populated });
+    return res.status(201).json({
+      success: true,
+      message: "Payment added",
+      data: await withDetails(Payment.findById(payment._id)),
+    });
   } catch (err) {
-    res.status(500).json({ success: false, message: "Server error" });
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+// ✅ Confirm a pending payment (Owner of the property only)
+exports.confirmPayment = async (req, res) => {
+  try {
+    const payment = await withDetails(
+      Payment.findOneAndUpdate(
+        { _id: req.params.id, ...(await recordFilter(req.user)) },
+        { status: "paid" },
+        { returnDocument: "after" },
+      ),
+    );
+    if (!payment)
+      return res
+        .status(404)
+        .json({ success: false, message: "Payment not found" });
+
+    return res.json({
+      success: true,
+      message: "Payment confirmed",
+      data: payment,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
 // 📥 Get Payment History
 exports.getPayments = async (req, res) => {
   try {
-    const payments = await Payment.find()
-      .populate("tenant", "name email")
-      .populate("property", "title location");
+    const payments = await withDetails(
+      Payment.find(await recordFilter(req.user)).sort({ createdAt: -1 }),
+    );
 
     return res.json({ success: true, count: payments.length, data: payments });
   } catch (err) {
-    res.status(500).json({ success: false, message: "Server error" });
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
+// 💳 Start an online payment (Tenant only)
 exports.createOrder = async (req, res) => {
   try {
-    const { amount } = req.body;
-    if (!amount || isNaN(amount) || amount <= 0) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid amount" });
-    }
+    const razorpay = razorpayClient.getRazorpay();
+    if (!razorpay) return notConfigured(res);
 
-    const options = {
+    const { propertyId, amount } = req.body;
+    if (!(await hasLease(req.user.id, propertyId))) return noLease(res);
+
+    const order = await razorpay.orders.create({
       amount: Math.round(amount * 100), // rupees -> paise
       currency: "INR",
       receipt: "receipt_" + Date.now(),
-      payment_capture: 1, // 1 = auto-capture, 0 = manual capture
-    };
-
-    const order = await razorpay.orders.create(options);
+      // Kept with the order, so verifyPayment doesn't rely on the browser
+      notes: { tenantId: req.user.id, propertyId },
+    });
 
     return res.json({ success: true, message: "Order created", data: order });
   } catch (err) {
-    res.status(500).json({ success: false, message: "Server error" });
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
+// 🔐 Check Razorpay's signature, then save the payment (Tenant only)
 exports.verifyPayment = async (req, res) => {
   try {
-    const { order_id, payment_id, signature, propertyId, amount, status } =
-      req.body;
-    const body = `${order_id}|${payment_id}`;
+    const razorpay = razorpayClient.getRazorpay();
+    if (!razorpay) return notConfigured(res);
 
-    const expectedSignature = crypto
+    const { order_id, payment_id, signature } = req.body;
+
+    const expected = crypto
       .createHmac("sha256", process.env.RAZORPAY_SECRET)
-      .update(body)
-      .digest("hex");
+      .update(`${order_id}|${payment_id}`)
+      .digest();
+    const received = Buffer.from(signature, "hex");
 
-    if (expectedSignature !== signature) {
+    if (
+      received.length !== expected.length ||
+      !crypto.timingSafeEqual(received, expected)
+    )
       return res
         .status(400)
         .json({ success: false, message: "Invalid signature" });
-    }
 
-    // OPTIONAL: persist payment to DB (tenant comes from auth token)
-    // require `authMiddleware` on the route so req.user is available
-    const paymentData = {
-      tenant: req.user?.id || null,
-      property: propertyId || null,
-      amount: amount || null,
-      paymentDate: new Date(),
-      status: status || "paid",
-    };
+    // The amount and property come from Razorpay's order, not the request
+    const order = await razorpay.orders.fetch(order_id);
+    if (order.notes?.tenantId !== req.user.id)
+      return res
+        .status(403)
+        .json({ success: false, message: "This is not your payment" });
 
-    // create and return saved payment only if you want DB persistence
-    const saved = await Payment.create(paymentData);
-
-    const populated = await Payment.findById(saved._id)
-      .populate("tenant", "name email")
-      .populate("property", "title location");
+    // Upsert: sending the same payment twice still leaves one record
+    const payment = await withDetails(
+      Payment.findOneAndUpdate(
+        { razorpayPaymentId: payment_id },
+        {
+          $setOnInsert: {
+            tenant: req.user.id,
+            property: order.notes.propertyId,
+            amount: order.amount / 100, // paise -> rupees
+            status: "paid",
+          },
+        },
+        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+      ),
+    );
 
     return res.json({
       success: true,
       message: "Payment verified",
-      data: populated,
+      data: payment,
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Server error" });

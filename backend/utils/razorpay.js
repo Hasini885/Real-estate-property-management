@@ -1,8 +1,13 @@
 const Razorpay = require("razorpay");
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY,
-  key_secret: process.env.RAZORPAY_SECRET,
-});
+let client;
 
-module.exports = razorpay;
+// Created on first use, so the rest of the app runs without Razorpay keys.
+exports.getRazorpay = () => {
+  if (!process.env.RAZORPAY_KEY || !process.env.RAZORPAY_SECRET) return null;
+  client ??= new Razorpay({
+    key_id: process.env.RAZORPAY_KEY,
+    key_secret: process.env.RAZORPAY_SECRET,
+  });
+  return client;
+};

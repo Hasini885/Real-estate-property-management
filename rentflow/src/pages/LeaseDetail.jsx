@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { leaseAPI, fileURL } from '../api/client'
+import { leaseAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { Spinner, Alert, InfoRow, FileInput, Modal } from '../components/UI'
 
@@ -34,14 +34,13 @@ export default function LeaseDetail() {
   }
 
   if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner size={32} /></div>
-  if (error) return <Alert>{error}</Alert>
-  if (!lease) return null
+  if (!lease) return <Alert>{error}</Alert>
 
   return (
     <div>
       <button className="btn btn-ghost btn-sm" onClick={() => navigate('/leases')} style={{ marginBottom: 16 }}>← Back to Leases</button>
 
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="page-header page-header-row">
         <div>
           <h1 className="page-title">Lease Agreement</h1>
           <p className="page-subtitle">{lease.property?.title} — {lease.tenant?.name}</p>
@@ -53,7 +52,7 @@ export default function LeaseDetail() {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
+      <div className="split">
         <div className="card">
           <h3 className="section-title">Lease Info</h3>
           <InfoRow label="Lease ID" value={lease._id} mono />
@@ -68,12 +67,10 @@ export default function LeaseDetail() {
           <h3 className="section-title">Tenant Info</h3>
           <InfoRow label="Name" value={lease.tenant?.name} />
           <InfoRow label="Email" value={lease.tenant?.email} />
-          <InfoRow label="Role" value={lease.tenant?.role} />
-          <InfoRow label="Tenant ID" value={lease.tenant?._id} mono />
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+      <div className="split">
         <div className="card">
           <h3 className="section-title">Property Info</h3>
           <InfoRow label="Title" value={lease.property?.title} />
@@ -93,13 +90,14 @@ export default function LeaseDetail() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px', background: 'var(--bg3)', borderRadius: 10, marginBottom: 16 }}>
                 <span style={{ fontSize: 32 }}>📄</span>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{lease.document}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>PDF Document</div>
+                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>Signed agreement</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>PDF document</div>
                 </div>
               </div>
-              <a href={fileURL(lease.document)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+              <button className="btn btn-secondary btn-sm" onClick={() => leaseAPI.openDoc(lease._id).catch(e => setError(e.message))}>
                 Open PDF ↗
-              </a>
+              </button>
+              <Alert>{error}</Alert>
             </div>
           ) : (
             <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text3)' }}>

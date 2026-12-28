@@ -17,19 +17,9 @@ export function AuthProvider({ children }) {
   const login = useCallback(async ({ email, password }) => {
     const res = await authAPI.login({ email, password })
     localStorage.setItem('rf_token', res.data.token)
-    // We need user info — re-use register flow or store from register
-    // Backend only returns token on login; check if user stored
-    const stored = localStorage.getItem('rf_user')
-    if (stored) {
-      const u = JSON.parse(stored)
-      if (u.email === email) { setUser(u); return u }
-    }
-    // Fallback: decode token payload (JWT)
-    const payload = JSON.parse(atob(res.data.token.split('.')[1]))
-    const u = { id: payload.id, name: payload.name || email, email, role: payload.role }
-    localStorage.setItem('rf_user', JSON.stringify(u))
-    setUser(u)
-    return u
+    localStorage.setItem('rf_user', JSON.stringify(res.data.user))
+    setUser(res.data.user)
+    return res.data.user
   }, [])
 
   const register = useCallback(async (data) => {

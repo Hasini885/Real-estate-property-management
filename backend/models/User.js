@@ -21,7 +21,7 @@ const userSchema = new mongoose.Schema(
       default: "tenant",
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 module.exports = mongoose.model("User", userSchema);
